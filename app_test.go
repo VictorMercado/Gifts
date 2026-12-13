@@ -1,0 +1,129 @@
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+)
+
+func mustURL(s string) *url.URL { u, _ := url.Parse(s); return u }
+
+func TestParseJSONLD(t *testing.T) {
+	page := `<html><head><title>Shop</title>
+	<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite"},
+	 {"@type":"Product","name":"Cozy Blanket","image":["/img/b.jpg"],
+	  "offers":[{"@type":"Offer","price":"1249.5","priceCurrency":"USD"}]}]}</script>
+	<meta property="og:title" content="Wrong title"></head></html>`
+	p := parseProduct(strings.NewReader(page), mustURL("https://shop.example/p/1"))
+	if p.Title != "Cozy Blanket" || p.Price != "$1,249.50" || p.ImageURL != "https://shop.example/img/b.jpg" {
+		t.Fatalf("got %+v", p)
+	}
+}
+
+func TestParseOpenGraph(t *testing.T) {
+	page := `<html><head>
+	<meta property="og:title" content="Trail Shoes">
+	<meta property="og:image" content="https://cdn.example/shoe.png">
+	<meta property="product:price:amount" content="89.00">
+	<meta property="product:price:currency" content="EUR"></head></html>`
+	p := parseProduct(strings.NewReader(page), mustURL("https://shop.example/"))
+	if p.Title != "Trail Shoes" || p.Price != "€89.00" || p.ImageURL != "https://cdn.example/shoe.png" {
+		t.Fatalf("got %+v", p)
+	}
+}
+
+func TestParseAmazonish(t *testing.T) {
+	page := `<html><head><title>Amazon.com: Kettle : Home &amp; Kitchen</title></head><body>
+	<span id="productTitle">  Electric   Kettle  </span>
+	<span class="a-price"><span class="a-offscreen">$34.99</span></span>
+	<img id="landingImage" data-old-hires="https://m.media-amazon.com/k.jpg" src="x.gif"></body></html>`
+	p := parseProduct(strings.NewReader(page), mustURL("https://www.amazon.com/dp/X"))
+	if p.Title != "Electric Kettle" || p.Price != "$34.99" || p.ImageURL != "https://m.media-amazon.com/k.jpg" {
+		t.Fatalf("got %+v", p)
+	}
+}
+
+func TestNormalizeLink(t *testing.T) {
+	cases := map[string]string{
+		"Check this out! https://amzn.to/abc123 via app": "https://amzn.to/abc123",
+		"target.com/p/thing":                             "https://target.com/p/thing",
+		"https://etsy.com/listing/1.":                    "https://etsy.com/listing/1",
+	}
+	for in, want := range cases {
+		if got, ok := normalizeLink(in); !ok || got != want {
+			t.Errorf("normalizeLink(%q) = %q,%v want %q", in, got, ok, want)
+		}
+	}
+	if _, ok := normalizeLink("javascript:alert(1)"); ok {
+		t.Error("javascript: link accepted")
+	}
+}
+
+func TestScrapeBlocksPrivate(t *testing.T) {
+	if _, err := Scrape(t.Context(), "http://127.0.0.1:1/"); err == nil || !strings.Contains(err.Error(), "private") {
+		t.Fatalf("expected private-address refusal, got %v", err)
+	}
+}
+
+func TestAutoTheme(t *testing.T) {
+	cases := map[string]string{
+		"2026-12-13": "christmas",
+		"2026-12-31": "newyear",
+		"2027-01-02": "newyear",
+		"2026-11-24": "thanksgiving", // Thanksgiving 2026 is Nov 26
+		"2026-11-10": "fall",
+		"2026-10-31": "halloween",
+		"2026-02-14": "valentines",
+		"2026-04-05": "easter", // Easter 2026
+		"2026-05-10": "mothersday",
+		"2026-07-04": "july4",
+		"2026-08-01": "summer",
+		"2026-04-20": "spring",
+		"2027-01-20": "winter",
+	}
+	for d, want := range cases {
+		day, _ := time.Parse("2006-01-02", d)
+		if got := autoThemeKey(day); got != want {
+			t.Errorf("%s: got %s want %s", d, got, want)
+		}
+	}
+}
+
+func TestStripSiteSuffix(t *testing.T) {
+	if got := stripSiteSuffix("Acer Chromebook - Walmart.com", "www.walmart.com"); got != "Acer Chromebook" {
+		t.Fatal(got)
+	}
+	if got := stripSiteSuffix("Spider-Man - Toy", "www.target.com"); got != "Spider-Man - Toy" {
+		t.Fatal(got)
+	}
+}
+
+func TestHomeListsAllEvents(t *testing.T) {
+	app := testApp(t)
+	app.now = func() time.Time { return time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC) }
+	app.store.CreateEvent("Undated Swap", "", "")
+	app.store.CreateEvent("Xmas Eve", "2026-12-24", "")
+	app.store.CreateEvent("Office Party", "2026-12-18", "halloween")
+	old, _ := app.store.CreateEvent("Last Year", "2025-12-24", "")
+
+	req := httptest.NewRequest("GET", "/", nil)
+	req.AddCookie(&http.Cookie{Name: "recent", Value: old.ID})
+	rec := httptest.NewRecorder()
+	app.routes().ServeHTTP(rec, req)
+	page := rec.Body.String()
+
+	office, xmas, undated := strings.Index(page, "Office Party"), strings.Index(page, "Xmas Eve"), strings.Index(page, "Undated Swap")
+	past, completed := strings.Index(page, "Last Year"), strings.Index(page, "Completed events (1)")
+	if !(office < xmas && xmas < undated && undated < completed && completed < past) || office < 0 {
+		t.Fatalf("wrong order: office=%d xmas=%d undated=%d completed=%d past=%d", office, xmas, undated, completed, past)
+	}
+	if !strings.Contains(page, "Active events (3)") || !strings.Contains(page, "T-minus 5 days") || strings.Count(page, "✓ joined") != 1 {
+		t.Error("missing counts, countdown, or joined marker")
+	}
+	if !strings.Contains(page, "🎃") { // per-event theme override shows its emoji
+		t.Error("event theme emoji missing")
+	}
+}

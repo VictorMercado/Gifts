@@ -1,0 +1,6 @@
+data/
+gifts
+.git
+.DS_Store
+*.db
+*.db-*

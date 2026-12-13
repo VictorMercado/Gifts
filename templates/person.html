@@ -1,0 +1,222 @@
+{{define "content"}}
+<a class="back" href="/e/{{.Event.ID}}">‹ Members</a>
+
+<section class="person-head">
+  {{template "avatar" .Person}}
+  <div>
+    <h1>{{.Person.Name}}</h1>
+    {{if .CanEdit}}<p class="hint">Identity: <strong>{{.Person.Name}}</strong> · edit access granted · changes sync to all members in real time.</p>
+    {{else}}<p class="hint">Recommended sequence: review preference profile, then gift list.</p>{{end}}
+  </div>
+</section>
+
+{{if and (not .CanEdit) (not .Me)}}
+<form method="post" action="/e/{{.Event.ID}}/me" class="card claim">
+  <input type="hidden" name="pid" value="{{.Person.ID}}">
+  <p>Identity check: are you <strong>{{.Person.Name}}</strong>?</p>
+  <button class="btn btn-primary">Confirm identity</button>
+</form>
+{{end}}
+
+{{/* Two views, one page. The toggle is a pair of radio buttons styled as a
+     switch; CSS shows the matching panel, so switching needs no JavaScript. */}}
+<div class="tabs">
+  <input type="radio" name="tab" id="tab-about" class="tab-radio"{{if eq .Tab "about"}} checked{{end}}>
+  <input type="radio" name="tab" id="tab-list" class="tab-radio"{{if eq .Tab "list"}} checked{{end}}>
+  <div class="seg" role="tablist" aria-label="Choose a view">
+    <label for="tab-about" role="tab">💝 Profile</label>
+    <label for="tab-list" role="tab">🎁 Gift list</label>
+  </div>
+
+  <div class="panel panel-about">
+    {{template "about-panel" .}}
+  </div>
+
+  <div class="panel panel-list">
+    {{if .CanEdit}}
+<section id="add" class="card add-form" data-paste-zone>
+  <h2 class="card-title">New gift</h2>
+  <div class="import-row">
+  {{if .AI}}
+  <form class="shot-form" method="post" enctype="multipart/form-data"
+    action="/e/{{.Event.ID}}/p/{{.Person.ID}}/gifts"
+    hx-post="/e/{{.Event.ID}}/p/{{.Person.ID}}/gifts" hx-encoding="multipart/form-data"
+    hx-trigger="change" hx-target="#gifts" hx-swap="outerHTML" hx-on::after-request="this.reset()">
+    <label class="shot-btn">
+      <input type="file" name="screenshot" accept="image/*" required data-paste-shot>
+      <span class="when-idle">📸 Import from screenshot</span>
+      <span class="when-busy"><span class="spinner"></span> Uploading…</span>
+    </label>
+    <noscript><button class="btn btn-block">Upload screenshot</button></noscript>
+  </form>
+  {{end}}
+  <div class="paste-box" data-paste-box hidden>
+    <div class="paste-target" contenteditable="true" inputmode="none" role="button" spellcheck="false"
+      aria-label="Paste image: tap to read clipboard, or long-press and choose Paste" data-paste-target></div>
+    <span class="paste-copy" aria-hidden="true"><span class="paste-icon">📋</span> <span data-paste-help>Paste image</span></span>
+  </div>
+  </div>
+  {{if .AI}}
+  <p class="hint tight center">Input: a screenshot or pasted image of any product page. Output: name, price, link and product image.</p>
+  <div class="or"><span>or link input</span></div>
+  {{end}}
+<form class="add-main" method="post" enctype="multipart/form-data"
+  action="/e/{{.Event.ID}}/p/{{.Person.ID}}/gifts"
+  hx-post="/e/{{.Event.ID}}/p/{{.Person.ID}}/gifts" hx-encoding="multipart/form-data"
+  hx-target="#gifts" hx-swap="outerHTML" hx-disabled-elt="find button[type=submit]"
+  hx-on::after-request="if(event.detail.successful&&!event.detail.xhr.getResponseHeader('HX-Retarget')){this.reset();document.getElementById('add-error').textContent=''}">
+  <label class="field">
+    <span>{{if not .AI}}Product link{{else}}Link{{end}}</span>
+    <input name="url" id="add-url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+      placeholder="Product URL from any store">
+  </label>
+  <p class="hint tight">✨ Name, price and image are extracted from the URL automatically.</p>
+
+  <details class="more">
+    <summary>Manual entry</summary>
+    <label class="field"><span>Name</span><input name="title" maxlength="200" placeholder="Cozy wool socks"></label>
+    <label class="field"><span>Price</span><input name="price" inputmode="decimal" maxlength="32" placeholder="$25"></label>
+    <label class="field"><span>Photo link</span><input name="image_url" type="url" inputmode="url" autocapitalize="off" placeholder="https://…/photo.jpg"></label>
+  </details>
+
+  <label class="field">
+    <span>Notes <small>(size, color, variant)</small></span>
+    <textarea name="description" rows="2" maxlength="1000" placeholder="Size M, navy or green"></textarea>
+  </label>
+
+  <div class="add-row">
+    <label class="file-btn">
+      <input type="file" name="image" accept="image/*" data-paste-photo>
+      <span data-label="📷 Photo">📷 Photo</span>
+    </label>
+    <label class="toggle">
+      <input type="checkbox" name="priority" value="1">
+      <span>★ Most wanted</span>
+    </label>
+  </div>
+
+  <p id="add-error" class="form-error" role="alert"></p>
+  <button type="submit" class="btn btn-primary btn-block">
+    <span class="when-idle">Add to list</span>
+    <span class="when-busy"><span class="spinner"></span> Adding…</span>
+  </button>
+</form>
+</section>
+    {{end}}
+    {{template "gift-list" .}}
+  </div>
+
+  {{if .CanEdit}}<a href="#add" class="fab" aria-label="Add a gift">＋</a>{{end}}
+</div>
+
+{{if gt (len .People) 1}}
+<section class="stack others">
+  <h2 class="section-title">Other members</h2>
+  <nav class="chips-scroll">
+    {{range .People}}{{if ne .ID $.Person.ID}}
+    <a class="person-chip" href="/e/{{$.Event.ID}}/p/{{.ID}}">{{template "avatar" .}}<span>{{.Name}}</span><small>{{.GiftCount}}</small></a>
+    {{end}}{{end}}
+  </nav>
+</section>
+{{end}}
+
+{{if .CanEdit}}
+<script src="{{asset "paste.js"}}" defer></script>
+<form method="post" action="/e/{{.Event.ID}}/switch" class="switch">
+  <button class="linkish">Not {{.Person.Name}}? Switch identity</button>
+</form>
+{{end}}
+{{end}}
+
+{{define "about-panel"}}
+<section id="about" class="about" hx-get="/e/{{.Event.ID}}/p/{{.Person.ID}}/about" hx-trigger="sse:about-{{.Person.ID}}, sse:resync" hx-swap="outerHTML">
+  {{if .CanEdit}}
+  <div class="card about-cta">
+    <div class="progress" style="--pct:{{len .Answers}};--total:{{.QCount}}" aria-hidden="true"><span></span></div>
+    <p><strong>{{len .Answers}} of {{.QCount}}</strong> fields complete{{if not .Answers}}. Profile data improves gift matching.{{end}}</p>
+    <a class="btn btn-primary btn-block" href="/e/{{.Event.ID}}/p/{{.Person.ID}}/about/edit">{{if .Answers}}✏️ Edit profile{{else}}Begin profile{{end}}</a>
+  </div>
+  {{end}}
+
+  {{if .Answers}}
+    {{range .Sections}}{{if answered $.Answers .}}
+    <div class="card about-section">
+      <h2 class="card-title">{{.Emoji}} {{.Title}}</h2>
+      <dl class="answers">
+        {{range .Questions}}{{$a := index $.Answers .Key}}{{if $a}}
+        <div><dt>{{.Label}}</dt><dd>{{$a}}</dd></div>
+        {{end}}{{end}}
+      </dl>
+    </div>
+    {{end}}{{end}}
+    {{if not .CanEdit}}
+    <label for="tab-list" class="nudge card">
+      <span>🎁</span>
+      <span><strong>No match yet?</strong><small>Switch to the gift list curated by {{.Person.Name}}.</small></span>
+      <span class="chev" aria-hidden="true">›</span>
+    </label>
+    {{end}}
+  {{else if not .CanEdit}}
+  <div class="empty card">
+    <p class="empty-emoji">💭</p>
+    <p><strong>No profile data for {{.Person.Name}}.</strong></p>
+    <p class="hint">View updates in real time when data arrives.</p>
+    <p><label for="tab-list" class="btn">Open gift list</label></p>
+  </div>
+  {{end}}
+</section>
+{{end}}
+
+{{define "gift-list"}}
+<section id="gifts" class="gifts" hx-get="/e/{{.Event.ID}}/p/{{.Person.ID}}/gifts" hx-trigger="sse:gifts-{{.Person.ID}}, sse:resync" hx-swap="outerHTML">
+  {{if .Gifts}}
+  <h2 class="section-title">{{len .Gifts}} {{plural (len .Gifts) "gift" "gifts"}}</h2>
+  {{end}}
+  {{range .Gifts}}
+  <article class="gift{{if .Priority}} is-starred{{end}}" id="gift-{{.ID}}">
+    <div class="gift-media">
+      {{if .ImageURL}}<img src="{{.ImageURL}}" alt="" loading="lazy" referrerpolicy="no-referrer">
+      {{else if eq .Status "fetching"}}<span class="skeleton"></span>
+      {{else}}<span class="gift-placeholder" aria-hidden="true">🎁</span>{{end}}
+    </div>
+    <div class="gift-body">
+      {{if .Priority}}<span class="badge">★ Most wanted</span>{{end}}
+      {{if .Title}}
+      <h3 class="gift-title">{{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h3>
+      {{else}}<span class="skeleton-line"></span>{{end}}
+      <div class="gift-meta">
+        {{if .Price}}<span class="price">{{.Price}}</span>{{end}}
+        {{if .URL}}<span class="domain">{{if isSearch .URL}}🔎 store link via search{{else}}{{host .URL}}{{end}}</span>{{end}}
+      </div>
+      {{if eq .Status "fetching"}}<p class="status"><span class="spinner"></span> Extracting details…</p>{{end}}
+      {{if and $.CanEdit (eq .Status "failed")}}<p class="status status-warn">Extraction failed: store blocked the request. Tap Edit for manual entry.</p>{{end}}
+      {{with .Description}}<p class="gift-desc">{{.}}</p>{{end}}
+
+      <div class="gift-actions">
+        {{if .URL}}<a class="chip chip-accent" href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{if isSearch .URL}}Search ↗{{else}}View ↗{{end}}</a>{{end}}
+        {{if $.CanEdit}}
+        <a class="chip" href="/e/{{$.Event.ID}}/g/{{.ID}}/edit">Edit</a>
+        <form method="post" action="/e/{{$.Event.ID}}/g/{{.ID}}/star" hx-post="/e/{{$.Event.ID}}/g/{{.ID}}/star" hx-target="#gifts" hx-swap="outerHTML">
+          <button class="chip" aria-pressed="{{.Priority}}">{{if .Priority}}★ Wanted{{else}}☆ Star{{end}}</button>
+        </form>
+        {{if and .URL (ne .Status "fetching") (not (isSearch .URL))}}
+        <form method="post" action="/e/{{$.Event.ID}}/g/{{.ID}}/refresh" hx-post="/e/{{$.Event.ID}}/g/{{.ID}}/refresh" hx-target="#gifts" hx-swap="outerHTML">
+          <button class="chip" title="Re-query store for current price">↻ Price</button>
+        </form>
+        {{end}}
+        <form method="post" action="/e/{{$.Event.ID}}/g/{{.ID}}/delete" hx-post="/e/{{$.Event.ID}}/g/{{.ID}}/delete" hx-target="#gifts" hx-swap="outerHTML" hx-confirm="Delete this gift record?">
+          <button class="chip chip-danger" aria-label="Remove">Remove</button>
+        </form>
+        {{end}}
+      </div>
+    </div>
+  </article>
+  {{else}}
+  <div class="empty card">
+    <p class="empty-emoji">{{$.Theme.Emoji}}</p>
+    {{if $.CanEdit}}<p><strong>List empty.</strong></p><p class="hint">Input a product URL or screenshot above to create the first record.</p>
+    {{else}}<p><strong>{{$.Person.Name}} has 0 gifts listed.</strong></p><p class="hint">Live sync active. New entries appear automatically.</p>{{end}}
+  </div>
+  {{end}}
+</section>
+{{end}}

@@ -1,0 +1,42 @@
+{{define "layout"}}<!doctype html>
+<html lang="en"{{with .Mode}} data-mode="{{.}}"{{end}} data-theme="{{.Theme.Key}}" style="{{.Theme.Vars}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="{{if .Mode}}{{.Mode}}{{else}}light dark{{end}}">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false}'>
+<title>{{.Title}} · Gifts</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>{{.Theme.Emoji}}</text></svg>">
+<link rel="stylesheet" href="{{asset "app.css"}}">
+<script src="{{asset "htmx.min.js"}}" defer></script>
+<script src="{{asset "sse.js"}}" defer></script>
+</head>
+<body hx-ext="sse"{{with .Event}} sse-connect="/e/{{.ID}}/stream"{{end}}>
+<div class="fx" aria-hidden="true">{{range .Theme.Particles}}<span style="{{.Style}}">{{.Char}}</span>{{end}}</div>
+
+<header class="top">
+  <a class="home-btn{{if eq .Path "/"}} is-here{{end}}" href="/" aria-label="Home: all events" title="Home: all events">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>
+  </a>
+  <a class="brand" href="{{if .Event}}/e/{{.Event.ID}}{{else}}/{{end}}">
+    <span class="brand-emoji" aria-hidden="true">{{.Theme.Emoji}}</span>
+    <span class="brand-name">{{if .Event}}{{.Event.Name}}{{else}}Gift Lists{{end}}</span>
+  </a>
+  <a class="mode-toggle" href="/mode?to={{nextMode .Mode}}&back={{.Path}}" title="Display mode: {{modeLabel .Mode}}. Tap to cycle.">
+    {{if eq .Mode "dark"}}<svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    {{else if eq .Mode "light"}}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg>
+    {{else}}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" class="fill"/></svg>{{end}}
+    <span>{{modeLabel .Mode}}</span>
+  </a>
+</header>
+
+<main class="wrap">
+{{template "content" .}}
+</main>
+
+<footer class="foot">
+  <a href="/themes">{{.Theme.Emoji}} {{.Theme.Name}} theme</a> · <a href="/admin">Admin</a>
+</footer>
+</body>
+</html>{{end}}

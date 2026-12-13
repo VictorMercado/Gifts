@@ -1,0 +1,98 @@
+{{define "content"}}
+{{with .Admin}}
+<h1 class="page-title">Admin</h1>
+{{with .Notice}}<div class="flash" role="status">{{.}}</div>{{end}}
+{{with .Problem}}<div class="flash flash-error" role="alert">{{.}}</div>{{end}}
+
+{{if .SetupToken}}
+<form method="post" action="/admin/setup" class="card form">
+  <h2 class="card-title">Initialize admin credentials</h2>
+  <p class="hint">One-time setup link, issued via server log. The password guards the API key and the full event index.</p>
+  <input type="hidden" name="token" value="{{.SetupToken}}">
+  <label class="field"><span>Password <small>(10+ characters)</small></span>
+    <input type="password" name="password" minlength="10" autocomplete="new-password" required></label>
+  <button class="btn btn-primary btn-block">Save and authenticate</button>
+</form>
+
+{{else if not .LoggedIn}}
+  {{if .NeedsSetup}}
+  <section class="card">
+    <h2 class="card-title">Admin not initialized</h2>
+    <p class="hint">Required: the one-time setup link from the server log (prefix <code>/admin/setup?token=</code>), or an <code>ADMIN_PASSWORD</code> environment variable at launch.</p>
+  </section>
+  {{else}}
+  <form method="post" action="/admin/login" class="card form">
+    <h2 class="card-title">Authenticate</h2>
+    <label class="field"><span>Admin password</span>
+      <input type="password" name="password" autocomplete="current-password" required autofocus></label>
+    <button class="btn btn-primary btn-block">Authenticate</button>
+  </form>
+  {{end}}
+
+{{else}}
+<section class="card">
+  <h2 class="card-title">🧠 AI processing</h2>
+  <p class="hint">Enables two modules: screenshot → gift extraction (name, price, link, cropped product image) and voice → preference profile parsing. Screenshots and transcripts are transmitted to Anthropic for processing.</p>
+
+  <p class="status-line">
+    {{if .AI.Enabled}}<span class="pill pill-ok">On</span> Key <code>{{.AI.MaskedKey}}</code> from the {{.AI.Source}}.
+    {{else}}<span class="pill">Off</span> No API key configured.{{end}}
+  </p>
+
+  <form method="post" action="/admin/ai" class="form">
+    <label class="field">
+      <span>Anthropic API key {{if eq .AI.Source "admin portal"}}<small>(blank = retain current key)</small>{{end}}</span>
+      <input type="password" name="api_key" placeholder="sk-ant-…" autocomplete="off" spellcheck="false">
+      <small>Source: console.anthropic.com → API keys. A key stored here takes precedence over <code>ANTHROPIC_API_KEY</code>.</small>
+    </label>
+    <label class="field">
+      <span>Model</span>
+      <select name="model">
+        {{range .Models}}<option value="{{.ID}}"{{if eq .ID $.Admin.AI.Model}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+    </label>
+    {{if eq .AI.Source "admin portal"}}
+    <label class="toggle"><input type="checkbox" name="remove_key" value="1"><span>Purge stored key</span></label>
+    {{end}}
+    <button class="btn btn-primary btn-block">Save</button>
+  </form>
+  {{if .AI.Enabled}}
+  <form method="post" action="/admin/ai/test" class="danger-zone">
+    <button class="btn btn-block">Run connection test</button>
+  </form>
+  {{end}}
+</section>
+
+<section class="stack">
+  <h2 class="section-title">Event index ({{len .Events}})</h2>
+  {{range .Events}}
+  <div class="card admin-event">
+    <div class="row-main">
+      <strong>{{.Name}}</strong>
+      <small>{{with fmtDate .Date}}{{.}} · {{end}}{{.People}} {{plural .People "person" "people"}} · {{.Gifts}} {{plural .Gifts "gift" "gifts"}} · code <code>{{.ID}}</code></small>
+    </div>
+    <div class="gift-actions">
+      <a class="chip chip-accent" href="/e/{{.ID}}">Open</a>
+      <a class="chip" href="/e/{{.ID}}/host?key={{.HostKey}}">Enter host mode</a>
+    </div>
+  </div>
+  {{else}}
+  <p class="hint">Index empty. No events exist.</p>
+  {{end}}
+</section>
+
+{{if not .EnvManaged}}
+<details class="card">
+  <summary class="card-title">Rotate admin password</summary>
+  <form method="post" action="/admin/password" class="form">
+    <label class="field"><span>New password <small>(10+ characters)</small></span>
+      <input type="password" name="password" minlength="10" autocomplete="new-password" required></label>
+    <button class="btn btn-block">Rotate password</button>
+  </form>
+</details>
+{{end}}
+
+<form method="post" action="/admin/logout" class="switch"><button class="linkish">Terminate session</button></form>
+{{end}}
+{{end}}
+{{end}}

@@ -1,0 +1,82 @@
+{{define "content"}}
+<a class="back" href="/e/{{.Event.ID}}/p/{{.Person.ID}}?tab=about">‹ Return to profile</a>
+<h1 class="page-title">Preference profile</h1>
+<p class="hint">All fields optional. Data is visible to every member of this event and is used to match gifts to the subject.</p>
+
+{{if .AI}}
+<a href="#voice" class="voice-tip card">
+  <span class="voice-tip-icon">🎙️</span>
+  <span><strong>Voice input available.</strong><small>Speak freely. Speech is transcribed, parsed and mapped to the fields below.</small></span>
+</a>
+{{end}}
+
+<form id="about-form" method="post" action="/e/{{.Event.ID}}/p/{{.Person.ID}}/about" class="about-form">
+  {{template "about-fields" .}}
+  <div class="save-bar">
+    <button class="btn btn-primary btn-block">Save profile</button>
+  </div>
+</form>
+
+{{if .AI}}
+<a href="#voice" class="fab fab-voice" aria-label="Voice input">🎙️</a>
+
+{{/* Bottom sheet. Opening and closing it is pure CSS (:target); voice.js only
+     adds live speech-to-text. Without it, the keyboard’s 🎤 works too. */}}
+<div id="voice" class="sheet" role="dialog" aria-modal="true" aria-labelledby="voice-title">
+  <a href="#" class="sheet-backdrop" aria-label="Close"></a>
+  <form class="sheet-body" method="post" action="/e/{{.Event.ID}}/p/{{.Person.ID}}/about/voice"
+    hx-post="/e/{{.Event.ID}}/p/{{.Person.ID}}/about/voice" hx-include="#about-form"
+    hx-target="#about-fields" hx-swap="outerHTML show:#about-fields:top" hx-disabled-elt="find button"
+    hx-on::after-request="if(event.detail.successful&&!event.detail.xhr.getResponseHeader('HX-Retarget')){this.reset();location.hash='filled'}">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <h2 id="voice-title" class="card-title">🎙️ Voice input</h2>
+      <a href="#" class="sheet-close" aria-label="Close">✕</a>
+    </div>
+    <p class="hint">Speak in natural sentences. Sample input: <em>“I like dark chocolate and anything green. Shirt size large, shoes size 10. Into hiking and The Office.”</em></p>
+
+    <button type="button" class="mic" data-voice-mic hidden>
+      <span class="mic-dot" aria-hidden="true"></span>
+      <span data-voice-label>Tap to start recording</span>
+    </button>
+    <p class="hint center" data-voice-fallback>Live microphone unavailable in this browser. Fallback: tap the field, then the keyboard 🎤.</p>
+
+    <textarea name="transcript" rows="6" maxlength="10000" data-voice-text
+      placeholder="Transcript buffer. Editable before submission."></textarea>
+    <p id="voice-error" class="form-error" role="alert"></p>
+    <button type="submit" class="btn btn-primary btn-block">
+      <span class="when-idle">✨ Parse and fill fields</span>
+      <span class="when-busy"><span class="spinner"></span> Parsing…</span>
+    </button>
+    <p class="hint center tiny">Transcript text is sent to Anthropic’s Claude for parsing. Audio stays on the device. No data is stored until Save.</p>
+  </form>
+</div>
+<script src="{{asset "voice.js"}}" defer></script>
+{{end}}
+{{end}}
+
+{{define "about-fields"}}
+<div id="about-fields" class="about-fields">
+  {{with .Flash}}<div class="flash" role="status">✨ {{.}}</div>{{end}}
+  {{range .Sections}}
+  <fieldset class="card">
+    <legend class="card-title">{{.Emoji}} {{.Title}}</legend>
+    {{range .Questions}}{{$v := index $.Answers .Key}}
+    <label class="field{{if index $.Filled .Key}} is-filled{{end}}">
+      <span>{{.Label}}{{if index $.Filled .Key}} <small class="filled-tag">✨ updated</small>{{end}}</span>
+      {{if eq .Kind "select"}}
+      <select name="{{.Key}}">
+        <option value="">—</option>
+        {{range .Options}}<option{{if eq . $v}} selected{{end}}>{{.}}</option>{{end}}
+      </select>
+      {{else if eq .Kind "area"}}
+      <textarea name="{{.Key}}" rows="2" maxlength="400" placeholder="{{.Placeholder}}">{{$v}}</textarea>
+      {{else}}
+      <input name="{{.Key}}" value="{{$v}}" maxlength="400" placeholder="{{.Placeholder}}" autocomplete="off">
+      {{end}}
+    </label>
+    {{end}}
+  </fieldset>
+  {{end}}
+</div>
+{{end}}

@@ -1,0 +1,114 @@
+{{define "content"}}
+{{with .Flash}}<div class="flash" role="status">🎉 {{.}}</div>{{end}}
+
+<section class="hero hero-event">
+  <p class="eyebrow">{{.Theme.Greeting}}</p>
+  <h1>{{.Event.Name}}</h1>
+  {{with fmtDate .Event.Date}}<p class="lede">{{.}}{{with countdown $.Event.Date}} · <strong>{{.}}</strong>{{end}}</p>{{end}}
+</section>
+
+{{with .Me}}
+<a class="continue card" href="/e/{{$.Event.ID}}/p/{{.ID}}">
+  {{template "avatar" .}}
+  <span class="row-main"><small>Identity recognized</small><strong>Open profile</strong></span>
+  <span class="chev" aria-hidden="true">›</span>
+</a>
+<form method="post" action="/e/{{$.Event.ID}}/switch" class="switch">
+  <button class="linkish">Not {{.Name}}? Switch identity</button>
+</form>
+{{end}}
+
+<section class="stack">
+  <h2 class="section-title">{{if .Me}}Members{{else}}Identify yourself{{end}}</h2>
+  {{if not .Me}}<p class="hint">Select your name to load your profile.</p>{{end}}
+  {{template "people-grid" .}}
+</section>
+
+<section class="card share">
+  <h2 class="card-title">Distribution link</h2>
+  <p class="hint">Transmit this link to all members. Event code: <code>{{.Event.ID}}</code></p>
+  <div class="inline-form">
+    <input readonly value="{{.ShareURL}}" aria-label="Event link" onclick="this.select()">
+    <button class="btn" type="button" data-url="{{.ShareURL}}" data-title="{{.Event.Name}}"
+      onclick="navigator.share?navigator.share({title:this.dataset.title,url:this.dataset.url}).catch(()=>{}):navigator.clipboard.writeText(this.dataset.url).then(()=>this.textContent='Copied')">Share</button>
+  </div>
+</section>
+
+{{if .IsHost}}
+<details class="card host" id="host" open>
+  <summary><h2 class="card-title">Host controls</h2></summary>
+
+  <form method="post" action="/e/{{.Event.ID}}/people" class="form">
+    <label class="field">
+      <span>Register members <small>One name per line</small></span>
+      <textarea name="names" rows="3" placeholder="Grandma&#10;Uncle Joe" required></textarea>
+    </label>
+    <button class="btn btn-primary btn-block">Register members</button>
+  </form>
+
+  {{if .People}}
+  <ul class="manage-list">
+    {{range .People}}
+    <li>
+      {{template "avatar" .}}<span class="grow">{{.Name}}</span>
+      <form method="post" action="/e/{{$.Event.ID}}/people/{{.ID}}/delete" onsubmit="return confirm('Delete {{.Name}} and all associated data?')">
+        <button class="chip chip-danger">Remove</button>
+      </form>
+    </li>
+    {{end}}
+  </ul>
+  {{end}}
+
+  <hr>
+  <form method="post" action="/e/{{.Event.ID}}/settings" class="form">
+    <label class="field"><span>Event name</span><input name="name" value="{{.Event.Name}}" maxlength="80" required></label>
+    <label class="field"><span>Date</span><input type="date" name="date" value="{{.Event.Date}}"></label>
+    <label class="field">
+      <span>Theme</span>
+      <select name="theme">
+        <option value="">✨ Auto (date-driven: holiday, else season)</option>
+        {{range .Themes}}<option value="{{.Key}}"{{if eq .Key $.Event.Theme}} selected{{end}}>{{.Emoji}} {{.Name}}</option>{{end}}
+      </select>
+    </label>
+    <button class="btn btn-block">Commit event settings</button>
+  </form>
+
+  <hr>
+  <p class="hint"><strong>Host access key</strong>. Store it. Required for host control from another device:</p>
+  <input readonly value="{{.HostURL}}" aria-label="Host link" onclick="this.select()">
+
+  <form method="post" action="/e/{{.Event.ID}}/delete" onsubmit="return confirm('Delete event and all member data? Operation is irreversible.')" class="danger-zone">
+    <button class="btn btn-danger btn-block">Delete event</button>
+  </form>
+</details>
+{{end}}
+{{end}}
+
+{{define "people-grid"}}
+<div id="people" class="people" hx-get="/e/{{.Event.ID}}/people" hx-trigger="sse:people, sse:resync" hx-swap="outerHTML">
+  {{range .People}}
+  {{if $.Me}}
+  {{/* Already picked who you are: cards open each person's list to browse. */}}
+  <a class="person{{if eq $.Me.ID .ID}} is-me{{end}}" href="/e/{{$.Event.ID}}/p/{{.ID}}">
+    {{template "avatar" .}}
+    <span class="person-name">{{.Name}}{{if eq $.Me.ID .ID}} <small>(you)</small>{{end}}</span>
+    <span class="person-count">{{.GiftCount}} {{plural .GiftCount "gift" "gifts"}}{{if .AnswerCount}} · 💝 profile{{end}}</span>
+  </a>
+  {{else}}
+  <form method="post" action="/e/{{$.Event.ID}}/me">
+    <input type="hidden" name="pid" value="{{.ID}}">
+    <button class="person">
+      {{template "avatar" .}}
+      <span class="person-name">{{.Name}}</span>
+      <span class="person-count">{{.GiftCount}} {{plural .GiftCount "gift" "gifts"}}{{if .AnswerCount}} · 💝 profile{{end}}</span>
+    </button>
+  </form>
+  {{end}}
+  {{else}}
+  <div class="empty">
+    <p>No members registered.</p>
+    {{if $.IsHost}}<p><a href="#host">Register members below ↓</a></p>{{else}}<p class="hint">Awaiting registration by host.</p>{{end}}
+  </div>
+  {{end}}
+</div>
+{{end}}

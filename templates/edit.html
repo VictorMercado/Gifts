@@ -1,0 +1,44 @@
+{{define "content"}}
+<a class="back" href="/e/{{.Event.ID}}/p/{{.Gift.PersonID}}?tab=list#gift-{{.Gift.ID}}">‹ Return to list</a>
+<h1 class="page-title">Edit gift record</h1>
+
+<form method="post" action="/e/{{.Event.ID}}/g/{{.Gift.ID}}" enctype="multipart/form-data" class="card form" data-paste-zone>
+  <label class="field">
+    <span>Product link</span>
+    <input name="url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="{{.Gift.URL}}" placeholder="https://…">
+  </label>
+  <label class="field"><span>Name</span><input name="title" maxlength="200" value="{{.Gift.Title}}"></label>
+  <label class="field"><span>Price</span><input name="price" inputmode="decimal" maxlength="32" value="{{.Gift.Price}}" placeholder="$25"></label>
+  <label class="field">
+    <span>Notes</span>
+    <textarea name="description" rows="3" maxlength="1000">{{.Gift.Description}}</textarea>
+  </label>
+
+  <div class="field">
+    <span>Photo</span>
+    {{if .Gift.ImageURL}}
+    <div class="edit-photo">
+      <img src="{{.Gift.ImageURL}}" alt="" referrerpolicy="no-referrer">
+      <label class="toggle"><input type="checkbox" name="remove_image" value="1"><span>Remove photo</span></label>
+    </div>
+    {{end}}
+    <div class="add-row">
+      <label class="file-btn"><input type="file" name="image" accept="image/*" data-paste-photo><span>📷 {{if .Gift.ImageURL}}Replace{{else}}Add{{end}} photo</span></label>
+      <button type="button" class="file-btn paste-btn" data-paste-btn hidden><span>📋 Paste image</span></button>
+    </div>
+    <input name="image_url" type="url" inputmode="url" autocapitalize="off" placeholder="Alternative: image URL" aria-label="Photo link">
+  </div>
+
+  <label class="toggle">
+    <input type="checkbox" name="priority" value="1"{{if .Gift.Priority}} checked{{end}}>
+    <span>★ Most wanted</span>
+  </label>
+
+  <button class="btn btn-primary btn-block">Commit changes</button>
+</form>
+
+<form method="post" action="/e/{{.Event.ID}}/g/{{.Gift.ID}}/delete" onsubmit="return confirm('Delete this gift record?')" class="danger-zone">
+  <button class="btn btn-danger btn-block">Delete gift</button>
+</form>
+<script src="{{asset "paste.js"}}" defer></script>
+{{end}}

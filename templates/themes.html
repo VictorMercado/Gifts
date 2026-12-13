@@ -1,0 +1,16 @@
+{{define "content"}}
+<a class="back" href="/">‹ Home</a>
+<h1 class="page-title">Themes</h1>
+<p class="hint">Theme selection is automatic: active holiday first, current season otherwise. Hosts can lock a theme per event. Select any theme to preview.</p>
+
+<div class="theme-grid">
+  {{range .Themes}}
+  <a class="theme-tile{{if eq .Key $.Theme.Key}} is-current{{end}}" href="/themes?theme={{.Key}}" style="{{.Vars}}">
+    <span class="theme-emoji">{{.Emoji}}</span>
+    <strong>{{.Name}}</strong>
+    <small>{{if .Holiday}}Holiday{{else}}Season{{end}}</small>
+  </a>
+  {{end}}
+</div>
+<p class="center"><a class="btn" href="/themes">Restore current theme</a></p>
+{{end}}

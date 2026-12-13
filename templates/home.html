@@ -1,0 +1,78 @@
+{{define "content"}}
+<section class="hero">
+  <p class="eyebrow">{{.Theme.Greeting}}</p>
+  <h1>Shared gift lists. Real-time sync.</h1>
+  <p class="lede">Create an event. Register member names. Distribute one link. Each member selects their name and adds gifts. No accounts. No passwords.</p>
+</section>
+
+<section class="stack" id="events">
+  <h2 class="section-title">Active events ({{len .Events}})</h2>
+  {{range .Events}}{{template "event-card" .}}
+  {{else}}
+  <div class="empty card">
+    <p class="empty-emoji">📭</p>
+    <p><strong>No active events.</strong></p>
+    <p class="hint"><a href="#create">Initialize one below ↓</a></p>
+  </div>
+  {{end}}
+</section>
+
+{{if .PastEvents}}
+<details class="stack past-events">
+  <summary class="section-title">Completed events ({{len .PastEvents}})</summary>
+  <div class="list">{{range .PastEvents}}{{template "event-card" .}}{{end}}</div>
+</details>
+{{end}}
+
+<section class="card">
+  <h2 class="card-title">Join with link or code</h2>
+  <form class="inline-form" action="/join" method="get">
+    <input name="code" placeholder="Event code or link" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Event code or link" required>
+    <button class="btn">Join</button>
+  </form>
+</section>
+
+<section class="card" id="create">
+  <h2 class="card-title">Initialize new event</h2>
+  <form method="post" action="/events" class="form">
+    <label class="field">
+      <span>Event name</span>
+      <input name="name" placeholder="Smith Family Christmas" maxlength="80" required>
+    </label>
+    <label class="field">
+      <span>Date <small>(optional)</small></span>
+      <input type="date" name="date">
+    </label>
+    <label class="field">
+      <span>Members <small>One name per line</small></span>
+      <textarea name="people" rows="4" placeholder="Mom&#10;Dad&#10;Alex&#10;Sam"></textarea>
+    </label>
+    <label class="field">
+      <span>Theme</span>
+      <select name="theme">
+        <option value="">✨ Auto (date-driven: holiday, else season)</option>
+        {{range .Themes}}<option value="{{.Key}}">{{.Emoji}} {{.Name}}</option>{{end}}
+      </select>
+    </label>
+    <button class="btn btn-primary btn-block">Create event</button>
+  </form>
+</section>
+
+<section class="steps">
+  <div><b>1</b><span>Host initializes the event and registers members.</span></div>
+  <div><b>2</b><span>Members open the link and select their name.</span></div>
+  <div><b>3</b><span>Members paste product links. Name, price and image are extracted automatically.</span></div>
+</section>
+{{end}}
+
+{{define "event-card"}}
+<a class="event-card card" href="/e/{{.ID}}" style="{{.Theme.Vars}}">
+  <span class="event-emoji" aria-hidden="true">{{.Theme.Emoji}}</span>
+  <span class="row-main">
+    <strong>{{.Name}}</strong>
+    <small>{{with fmtDate .Date}}{{.}}{{with countdown $.Date}} · <b>{{.}}</b>{{end}}{{else}}No date set{{end}}</small>
+    <small>{{.People}} {{plural .People "member" "members"}} · {{.Gifts}} {{plural .Gifts "gift" "gifts"}}{{if .Joined}} · <span class="joined">✓ joined</span>{{end}}</small>
+  </span>
+  <span class="chev" aria-hidden="true">›</span>
+</a>
+{{end}}
