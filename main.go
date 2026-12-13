@@ -76,6 +76,7 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /sw.js", serviceWorker)
 	mux.HandleFunc("GET /{file}", touchIcon) // /apple-touch-icon*.png in any size iOS asks for
 	mux.HandleFunc("GET /favicon.ico", rootIcon("icon-192.png", "image/png"))
+	mux.HandleFunc("GET /apple-touch-icon.png", rootIcon("icon-1024.png", "image/png"))
 	mux.HandleFunc("GET /{$}", a.home)
 	mux.HandleFunc("POST /events", a.createEvent)
 	mux.HandleFunc("GET /join", a.join)
