@@ -127,3 +127,23 @@ func TestHomeListsAllEvents(t *testing.T) {
 		t.Error("event theme emoji missing")
 	}
 }
+
+func TestIsHTTPSBehindProxies(t *testing.T) {
+	for _, tc := range []struct {
+		h    map[string]string
+		want bool
+	}{
+		{map[string]string{}, false},
+		{map[string]string{"X-Forwarded-Proto": "https"}, true},
+		{map[string]string{"X-Forwarded-Proto": "http", "CF-Visitor": `{"scheme":"https"}`}, true},
+		{map[string]string{"CF-Visitor": `{"scheme":"http"}`}, false},
+	} {
+		r := httptest.NewRequest("GET", "/", nil)
+		for k, v := range tc.h {
+			r.Header.Set(k, v)
+		}
+		if got := isHTTPS(r); got != tc.want {
+			t.Errorf("isHTTPS(%v) = %v, want %v", tc.h, got, tc.want)
+		}
+	}
+}

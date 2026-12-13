@@ -214,8 +214,13 @@ func rememberEvent(w http.ResponseWriter, r *http.Request, id string) {
 }
 
 // isHTTPS is true for direct TLS or HTTPS terminated by a proxy (e.g. tailscale serve).
+// isHTTPS reports whether the visitor reached the app over HTTPS: directly,
+// via a proxy's X-Forwarded-Proto, or via Cloudflare's CF-Visitor header
+// (which survives proxies like Traefik that rewrite X-Forwarded-Proto).
 func isHTTPS(r *http.Request) bool {
-	return r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
+	return r.TLS != nil ||
+		r.Header.Get("X-Forwarded-Proto") == "https" ||
+		strings.Contains(r.Header.Get("CF-Visitor"), `"scheme":"https"`)
 }
 
 func baseURL(r *http.Request) string {
