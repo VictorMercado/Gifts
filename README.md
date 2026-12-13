@@ -79,4 +79,5 @@ Each theme sets only two hues. All colors are derived from them in CSS, so every
   docker logs gifts | grep 'Admin setup'   # one-time link to create the admin password
   ```
   The container runs as a non-root user, has a built-in health check, and keeps everything (database, uploads, API key) in the `/data` volume.
+- Automated: on the server, clone the repo and run `./deploy.sh` (from a webhook on each push). It pulls `main`, builds the image, swaps the container, waits for the health check and rolls back to the previous image if the new one fails. Settings via env: `PORT` (default 8095), `BIND`, `VOLUME`, `BRANCH`, `SKIP_PULL=1`.
 - Behind Traefik or a Cloudflare Tunnel: have the proxy pass `X-Forwarded-Proto` (trust the tunnel in Traefik's `forwardedHeaders.trustedIPs`) so the app knows it is served over HTTPS and builds `https://` share links.
