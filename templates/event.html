@@ -18,6 +18,12 @@
 </form>
 {{end}}
 
+<a class="continue card chat-link" href="/e/{{.Event.ID}}/chat">
+  <span class="chat-icon" aria-hidden="true">💬</span>
+  <span class="row-main"><small>{{.ChatCount}} {{plural .ChatCount "message" "messages"}} · live</small><strong>Event chat</strong></span>
+  <span class="chev" aria-hidden="true">›</span>
+</a>
+
 <section class="stack">
   <h2 class="section-title">{{if .Me}}Members{{else}}Identify yourself{{end}}</h2>
   {{if not .Me}}<p class="hint">Select your name to load your profile.</p>{{end}}

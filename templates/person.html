@@ -1,5 +1,8 @@
 {{define "content"}}
-<a class="back" href="/e/{{.Event.ID}}">‹ Members</a>
+<div class="back-row">
+  <a class="back" href="/e/{{.Event.ID}}">‹ Members</a>
+  <a class="chip" href="/e/{{.Event.ID}}/chat">💬 Event chat</a>
+</div>
 
 <section class="person-head">
   {{template "avatar" .Person}}

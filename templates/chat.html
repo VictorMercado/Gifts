@@ -1,0 +1,68 @@
+{{define "content"}}
+<a class="back" href="/e/{{.Event.ID}}">‹ {{.Event.Name}}</a>
+
+<section class="chat-head">
+  <h1>💬 Event chat</h1>
+  <p class="hint">Channel visible to all {{len .People}} {{plural (len .People) "member" "members"}} of this event. Messages sync in real time.</p>
+</section>
+
+{{template "chat-log" .}}
+
+{{if .Me}}
+<form id="chat-form" class="composer" method="post" action="/e/{{.Event.ID}}/chat"
+  hx-post="/e/{{.Event.ID}}/chat" hx-target="#chat-log" hx-swap="outerHTML"
+  hx-on::after-request="if(event.detail.successful){this.reset();window.scrollTo(0,document.body.scrollHeight)}">
+  <textarea name="body" rows="1" maxlength="1000" required autocomplete="off" enterkeyhint="send"
+    placeholder="Message as {{.Me.Name}}" aria-label="Message"
+    onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();this.form.requestSubmit()}"></textarea>
+  <button class="btn btn-primary send" aria-label="Send">➤</button>
+</form>
+{{else}}
+<section class="card chat-identify">
+  <h2 class="card-title">Identity required to transmit</h2>
+  <p class="hint">Select your name. Messages post under that identity.</p>
+  <div class="chips-wrap">
+    {{range .People}}
+    <form method="post" action="/e/{{$.Event.ID}}/me">
+      <input type="hidden" name="pid" value="{{.ID}}"><input type="hidden" name="next" value="chat">
+      <button class="person-chip">{{template "avatar" .}}<span>{{.Name}}</span></button>
+    </form>
+    {{end}}
+  </div>
+</section>
+{{end}}
+
+<script>
+// Keep the newest message in view, unless the reader scrolled up to read history.
+(() => {
+  let atBottom = true;
+  const toEnd = () => window.scrollTo(0, document.body.scrollHeight);
+  addEventListener("scroll", () => { atBottom = innerHeight + scrollY >= document.body.scrollHeight - 160; }, { passive: true });
+  document.body.addEventListener("htmx:afterSettle", () => { if (atBottom) toEnd(); });
+  addEventListener("load", toEnd);
+})();
+</script>
+{{end}}
+
+{{define "chat-log"}}
+<div id="chat-log" class="chat-log" aria-live="polite"
+  hx-get="/e/{{.Event.ID}}/chat/messages" hx-trigger="sse:chat, sse:resync" hx-swap="outerHTML">
+  {{range .Chat}}
+  <div class="msg{{if .Mine}} mine{{end}}{{if .First}} first{{end}}">
+    {{if not .Mine}}{{if .First}}{{template "avatar" .Who}}{{else}}<span class="avatar-gap" aria-hidden="true"></span>{{end}}{{end}}
+    <div class="bubble">
+      {{if and .First (not .Mine)}}<strong class="who">{{.Author}}</strong>{{end}}
+      <p>{{.Body}}</p>
+      <time datetime="{{.CreatedAt.UTC.Format "2006-01-02T15:04:05Z"}}">{{.Ago}}</time>
+    </div>
+  </div>
+  {{else}}
+  <div class="chat-empty">
+    <p class="empty-emoji">💬</p>
+    <p><strong>Channel empty.</strong></p>
+    <p class="hint">Transmit the first message: coordinate budgets, ask about sizes, plan the exchange.</p>
+  </div>
+  {{end}}
+  <span id="chat-end"></span>
+</div>
+{{end}}

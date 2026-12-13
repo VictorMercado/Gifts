@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -191,4 +192,71 @@ func TestPWAEndpoints(t *testing.T) {
 		t.Fatalf("sw.js: %v %v %q", err, resp.Status, resp.Header.Get("Cache-Control"))
 	}
 	resp.Body.Close()
+}
+
+func TestEventChat(t *testing.T) {
+	app := testApp(t)
+	ev, _ := app.store.CreateEvent("Party", "", "")
+	alice, _ := app.store.AddPerson(ev.ID, "Alice")
+	app.store.AddPerson(ev.ID, "Bob")
+	srv := httptest.NewServer(app.routes())
+	defer srv.Close()
+	noRedirect := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
+	// Without an identity: page asks to pick a name, posting is refused.
+	resp, _ := http.Get(srv.URL + "/e/" + ev.ID + "/chat")
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(body), "Identity required") || !strings.Contains(string(body), "Channel empty") {
+		t.Fatalf("chat page without identity:\n%s", body)
+	}
+	resp, _ = noRedirect.PostForm(srv.URL+"/e/"+ev.ID+"/chat", url.Values{"body": {"hi"}})
+	if resp.StatusCode != 403 {
+		t.Fatalf("anonymous post: %v", resp.Status)
+	}
+
+	// Subscribe to the event stream, then post as Alice.
+	ch := app.broker.subscribe(ev.ID)
+	defer app.broker.unsubscribe(ev.ID, ch)
+	req, _ := http.NewRequest("POST", srv.URL+"/e/"+ev.ID+"/chat", strings.NewReader(url.Values{"body": {"  Budget is $30 <b>max</b>  "}}.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("HX-Request", "true")
+	req.AddCookie(&http.Cookie{Name: "me_" + ev.ID, Value: itoa(alice)})
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil || resp.StatusCode != 200 {
+		t.Fatalf("post: %v %v", err, resp.Status)
+	}
+	frag, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(frag), "Budget is $30 &lt;b&gt;max&lt;/b&gt;") || !strings.Contains(string(frag), `class="msg mine first"`) {
+		t.Fatalf("fragment should show Alice's escaped message as hers:\n%s", frag)
+	}
+	select {
+	case name := <-ch:
+		if name != "chat" {
+			t.Fatalf("published %q, want chat", name)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("no SSE publish for chat")
+	}
+
+	// Someone else sees it as Alice's, with her name.
+	resp, _ = http.Get(srv.URL + "/e/" + ev.ID + "/chat/messages")
+	frag, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(frag), `<strong class="who">Alice</strong>`) || strings.Contains(string(frag), "msg mine") {
+		t.Fatalf("other viewer fragment:\n%s", frag)
+	}
+
+	// Picking a name from the chat page returns to the chat.
+	resp, _ = noRedirect.PostForm(srv.URL+"/e/"+ev.ID+"/me", url.Values{"pid": {itoa(alice)}, "next": {"chat"}})
+	if loc := resp.Header.Get("Location"); loc != "/e/"+ev.ID+"/chat#chat-end" {
+		t.Fatalf("next=chat redirect: %q", loc)
+	}
+
+	// Deleting the event removes its messages.
+	app.store.DeleteEvent(ev.ID)
+	if n := app.store.MessageCount(ev.ID); n != 0 {
+		t.Fatalf("messages left after event delete: %d", n)
+	}
 }

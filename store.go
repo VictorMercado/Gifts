@@ -42,6 +42,17 @@ type Gift struct {
 	UpdatedAt   time.Time
 }
 
+// Message is one line of an event's chat. Author keeps the name as it was
+// when sent, so messages survive if the member is later removed.
+type Message struct {
+	ID        int64
+	EventID   string
+	PersonID  int64 // 0 if the member was removed
+	Author    string
+	Body      string
+	CreatedAt time.Time
+}
+
 type Store struct{ db *sql.DB }
 
 var ErrNotFound = errors.New("not found")
@@ -82,6 +93,15 @@ CREATE TABLE IF NOT EXISTS answers (
   answer TEXT NOT NULL,
   PRIMARY KEY (person_id, question)
 );
+CREATE TABLE IF NOT EXISTS messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  person_id INTEGER REFERENCES people(id) ON DELETE SET NULL,
+  author TEXT NOT NULL,
+  body TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS messages_event ON messages(event_id, id);
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -341,4 +361,44 @@ func (s *Store) SaveAnswers(personID int64, answers map[string]string) error {
 		}
 	}
 	return tx.Commit()
+}
+
+// ---- chat ----
+
+func (s *Store) AddMessage(eventID string, personID int64, author, body string) (int64, error) {
+	res, err := s.db.Exec(`INSERT INTO messages(event_id,person_id,author,body,created_at) VALUES(?,?,?,?,?)`,
+		eventID, personID, author, body, time.Now().Unix())
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+// Messages returns the newest `limit` messages of an event, oldest first.
+func (s *Store) Messages(eventID string, limit int) ([]Message, error) {
+	rows, err := s.db.Query(`
+		SELECT id, event_id, COALESCE(person_id, 0), author, body, created_at FROM (
+		  SELECT * FROM messages WHERE event_id=? ORDER BY id DESC LIMIT ?
+		) ORDER BY id`, eventID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Message
+	for rows.Next() {
+		var m Message
+		var ts int64
+		if err := rows.Scan(&m.ID, &m.EventID, &m.PersonID, &m.Author, &m.Body, &ts); err != nil {
+			return nil, err
+		}
+		m.CreatedAt = time.Unix(ts, 0)
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) MessageCount(eventID string) int {
+	var n int
+	s.db.QueryRow(`SELECT COUNT(*) FROM messages WHERE event_id=?`, eventID).Scan(&n)
+	return n
 }
