@@ -43,3 +43,19 @@ func serviceWorker(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Write(data)
 }
+
+// rootIcon serves an embedded icon at the fixed addresses iOS and browsers
+// probe on their own (/apple-touch-icon.png, /favicon.ico), so a home-screen
+// icon still appears even when the page's <link> tags were never read.
+func rootIcon(file, contentType string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		data, err := staticFS.ReadFile("static/icons/" + file)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", contentType)
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		w.Write(data)
+	}
+}

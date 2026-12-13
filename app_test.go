@@ -174,6 +174,14 @@ func TestPWAEndpoints(t *testing.T) {
 		r.Body.Close()
 	}
 
+	for _, p := range []string{"/apple-touch-icon.png", "/apple-touch-icon-precomposed.png", "/favicon.ico"} {
+		r, err := http.Get(srv.URL + p)
+		if err != nil || r.StatusCode != 200 || r.Header.Get("Content-Type") != "image/png" {
+			t.Errorf("%s: %v %v", p, err, r.Status)
+		}
+		r.Body.Close()
+	}
+
 	resp, err = http.Get(srv.URL + "/sw.js")
 	if err != nil || resp.StatusCode != 200 || !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/javascript") || resp.Header.Get("Cache-Control") != "no-cache" {
 		t.Fatalf("sw.js: %v %v %q", err, resp.Status, resp.Header.Get("Cache-Control"))
