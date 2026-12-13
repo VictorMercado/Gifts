@@ -69,6 +69,10 @@ Each theme sets only two hues. All colors are derived from them in CSS, so every
 - **Guests**: tapping a name sets a per-event cookie. You can only edit gifts on the list your browser picked, and you can browse everyone else's list read-only. This prevents accidents, not malice, as the brief asked.
 - Event IDs are random, so lists can't be guessed.
 
+## Install as an app (PWA)
+
+The site can be installed on a phone's home screen: on iPhone, Share → Add to Home Screen; on Android, Chrome offers Install app. It opens full screen with its own icon (`static/icons/icon.svg`, rendered to PNG sizes). A small service worker (`static/sw.js`) caches the content-hashed static files. Pages always load from the network, because lists are live, and when the network is gone an offline screen shows instead.
+
 ## Deploying
 
 - Behind nginx, turn off buffering for the stream: `proxy_buffering off;` (the app also sends `X-Accel-Buffering: no`). Use HTTPS so cookies get the `Secure` flag.

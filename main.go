@@ -72,6 +72,8 @@ func (a *App) routes() http.Handler {
 	mux.Handle("GET /static/", cacheFor(365*24*time.Hour, http.StripPrefix("/static/", http.FileServerFS(static))))
 	mux.Handle("GET /uploads/", cacheFor(30*24*time.Hour, http.StripPrefix("/uploads/", noListing(http.FileServer(http.Dir(a.uploadDir))))))
 
+	mux.HandleFunc("GET /manifest.webmanifest", webManifest)
+	mux.HandleFunc("GET /sw.js", serviceWorker)
 	mux.HandleFunc("GET /{$}", a.home)
 	mux.HandleFunc("POST /events", a.createEvent)
 	mux.HandleFunc("GET /join", a.join)

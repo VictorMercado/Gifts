@@ -112,14 +112,18 @@ func assetURL(name string) string {
 }
 
 func init() {
-	entries, _ := fs.ReadDir(staticFS, "static")
-	for _, e := range entries {
-		data, err := staticFS.ReadFile("static/" + e.Name())
-		if err == nil {
-			sum := sha256.Sum256(data)
-			assetHashes[e.Name()] = hex.EncodeToString(sum[:5])
+	// Every embedded static file (subfolders too) gets a content hash, so
+	// URLs change whenever the file does and can be cached for a year.
+	fs.WalkDir(staticFS, "static", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
 		}
-	}
+		if data, err := staticFS.ReadFile(path); err == nil {
+			sum := sha256.Sum256(data)
+			assetHashes[strings.TrimPrefix(path, "static/")] = hex.EncodeToString(sum[:5])
+		}
+		return nil
+	})
 }
 
 func plural(n int, one, many string) string {

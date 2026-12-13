@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -146,4 +147,36 @@ func TestIsHTTPSBehindProxies(t *testing.T) {
 			t.Errorf("isHTTPS(%v) = %v, want %v", tc.h, got, tc.want)
 		}
 	}
+}
+
+func TestPWAEndpoints(t *testing.T) {
+	srv := httptest.NewServer(testApp(t).routes())
+	defer srv.Close()
+
+	resp, err := http.Get(srv.URL + "/manifest.webmanifest")
+	if err != nil || resp.StatusCode != 200 {
+		t.Fatalf("manifest: %v %v", err, resp.Status)
+	}
+	var m struct {
+		Display string `json:"display"`
+		Icons   []struct{ Src, Sizes, Purpose string }
+	}
+	json.NewDecoder(resp.Body).Decode(&m)
+	resp.Body.Close()
+	if m.Display != "standalone" || len(m.Icons) < 3 {
+		t.Fatalf("manifest content: %+v", m)
+	}
+	for _, ic := range m.Icons {
+		r, err := http.Get(srv.URL + ic.Src)
+		if err != nil || r.StatusCode != 200 || r.Header.Get("Content-Type") != "image/png" {
+			t.Errorf("icon %s: %v %v", ic.Src, err, r.Header.Get("Content-Type"))
+		}
+		r.Body.Close()
+	}
+
+	resp, err = http.Get(srv.URL + "/sw.js")
+	if err != nil || resp.StatusCode != 200 || !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/javascript") || resp.Header.Get("Cache-Control") != "no-cache" {
+		t.Fatalf("sw.js: %v %v %q", err, resp.Status, resp.Header.Get("Cache-Control"))
+	}
+	resp.Body.Close()
 }
