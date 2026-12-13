@@ -14,6 +14,8 @@
 #   BRANCH=main         branch to deploy
 #   SKIP_PULL=1         build the checkout as-is, without git pull
 #   KEEP_IMAGES=3       how many older image builds to keep for rollback
+#   NTFY_URL=...        ntfy topic notified after a successful deploy
+#                       (default https://ntfy.sh/deploy-gifts-netarc-app; empty = off)
 set -euo pipefail
 
 APP="${APP:-gifts}"
@@ -23,6 +25,7 @@ VOLUME="${VOLUME:-${APP}-data}"
 BRANCH="${BRANCH:-main}"
 KEEP_IMAGES="${KEEP_IMAGES:-3}"
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-60}"
+NTFY_URL="${NTFY_URL-https://ntfy.sh/deploy-gifts-netarc-app}"
 
 cd "$(dirname "$(readlink -f "$0")")"
 log() { printf '%s [deploy] %s\n' "$(date '+%F %T')" "$*"; }
@@ -85,3 +88,12 @@ if docker logs "$APP" 2>&1 | grep -q 'Admin setup'; then
   log "first start: $(docker logs "$APP" 2>&1 | grep 'Admin setup' | tail -1 | sed 's/.*: //')"
 fi
 log "deployed $REV"
+
+# 6. Notify (never fails the deploy).
+if [[ -n "$NTFY_URL" ]]; then
+  curl -fsS -m 10 -o /dev/null \
+    -H "Title: $APP deployed ($REV)" \
+    -H "Tags: white_check_mark,gift" \
+    -d "$(git log -1 --format=%s) · healthy in ${waited}s" \
+    "$NTFY_URL" && log "notified $NTFY_URL" || log "ntfy notification failed"
+fi
