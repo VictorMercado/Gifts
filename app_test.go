@@ -174,12 +174,16 @@ func TestPWAEndpoints(t *testing.T) {
 		r.Body.Close()
 	}
 
-	for _, p := range []string{"/apple-touch-icon.png", "/apple-touch-icon-precomposed.png", "/favicon.ico"} {
+	for _, p := range []string{"/apple-touch-icon.png", "/apple-touch-icon-precomposed.png", "/apple-touch-icon-240x240.png", "/apple-touch-icon-240x240-precomposed.png", "/favicon.ico"} {
 		r, err := http.Get(srv.URL + p)
 		if err != nil || r.StatusCode != 200 || r.Header.Get("Content-Type") != "image/png" {
 			t.Errorf("%s: %v %v", p, err, r.Status)
 		}
 		r.Body.Close()
+	}
+
+	if r, _ := http.Get(srv.URL + "/random-file.png"); r.StatusCode != 404 {
+		t.Errorf("unrelated root file should 404, got %v", r.Status)
 	}
 
 	resp, err = http.Get(srv.URL + "/sw.js")

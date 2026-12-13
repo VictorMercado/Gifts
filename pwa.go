@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 )
 
 // webManifest makes the site installable ("Add to Home Screen").
@@ -58,4 +59,18 @@ func rootIcon(file, contentType string) http.HandlerFunc {
 		w.Header().Set("Cache-Control", "public, max-age=86400")
 		w.Write(data)
 	}
+}
+
+// touchIcon answers the home-screen icon addresses iOS probes on its own,
+// whatever size it names: /apple-touch-icon.png, /apple-touch-icon-precomposed.png,
+// /apple-touch-icon-240x240.png, /apple-touch-icon-180x180-precomposed.png, ...
+// Some iPhones request these instead of the page's <link>, and show a letter
+// tile when they 404. The 512px icon is served; iOS scales it down.
+func touchIcon(w http.ResponseWriter, r *http.Request) {
+	f := r.PathValue("file")
+	if !strings.HasPrefix(f, "apple-touch-icon") || !strings.HasSuffix(f, ".png") {
+		http.NotFound(w, r)
+		return
+	}
+	rootIcon("icon-512.png", "image/png")(w, r)
 }
