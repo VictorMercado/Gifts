@@ -13,7 +13,11 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="htmx-config" content='{"includeIndicatorStyles":false}'>
 <title>{{.Title}} · Gifts</title>
-<link rel="icon" type="image/png" href="/static/icons/icon-192.png">
+{{if eq .Mode "dark"}}<link rel="icon" type="image/png" href="/static/icons/icon-dark-192.png">
+{{else if eq .Mode "light"}}<link rel="icon" type="image/png" href="/static/icons/icon-192.png">
+{{else}}<link rel="icon" type="image/png" href="/static/icons/icon-192.png" media="(prefers-color-scheme: light)">
+<link rel="icon" type="image/png" href="/static/icons/icon-dark-192.png" media="(prefers-color-scheme: dark)">
+{{end}}
 <link rel="stylesheet" href="{{asset "app.css"}}">
 <script src="{{asset "htmx.min.js"}}" defer></script>
 <script src="{{asset "sse.js"}}" defer></script>
