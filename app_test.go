@@ -105,13 +105,15 @@ func TestStripSiteSuffix(t *testing.T) {
 
 func TestHomeListsAllEvents(t *testing.T) {
 	app := testApp(t)
-	app.now = func() time.Time { return time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC) }
+	// The countdown reads the real clock, so dates are relative to today.
+	day := func(n int) string { return time.Now().AddDate(0, 0, n).Format("2006-01-02") }
 	app.store.CreateEvent("Undated Swap", "", "")
-	app.store.CreateEvent("Xmas Eve", "2026-12-24", "")
-	app.store.CreateEvent("Office Party", "2026-12-18", "halloween")
-	old, _ := app.store.CreateEvent("Last Year", "2025-12-24", "")
+	app.store.CreateEvent("Xmas Eve", day(11), "")
+	app.store.CreateEvent("Office Party", day(5), "halloween")
+	old, _ := app.store.CreateEvent("Last Year", day(-357), "")
 
 	req := httptest.NewRequest("GET", "/", nil)
+	req.Header.Set("Sec-Fetch-Site", "same-origin") // browsing, not launching
 	req.AddCookie(&http.Cookie{Name: "recent", Value: old.ID})
 	rec := httptest.NewRecorder()
 	app.routes().ServeHTTP(rec, req)
@@ -258,5 +260,49 @@ func TestEventChat(t *testing.T) {
 	app.store.DeleteEvent(ev.ID)
 	if n := app.store.MessageCount(ev.ID); n != 0 {
 		t.Fatalf("messages left after event delete: %d", n)
+	}
+}
+
+func TestLaunchOpensOnlyEvent(t *testing.T) {
+	app := testApp(t)
+	ev, _ := app.store.CreateEvent("Xmas", "", "")
+	other, _ := app.store.CreateEvent("Other", "", "")
+	get := func(cookie string, hdr map[string]string, path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("GET", path, nil)
+		if cookie != "" {
+			req.AddCookie(&http.Cookie{Name: "recent", Value: cookie})
+		}
+		for k, v := range hdr {
+			req.Header.Set(k, v)
+		}
+		rec := httptest.NewRecorder()
+		app.routes().ServeHTTP(rec, req)
+		return rec
+	}
+	launch := map[string]string{"Sec-Fetch-Site": "none"}
+	if rec := get(ev.ID, launch, "/"); rec.Code != 303 || rec.Header().Get("Location") != "/e/"+ev.ID {
+		t.Fatalf("one event, fresh launch: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if rec := get(ev.ID+".gone1", nil, "/"); rec.Code != 303 { // deleted events don't count
+		t.Fatalf("stale id should be ignored: %d", rec.Code)
+	}
+	for name, rec := range map[string]*httptest.ResponseRecorder{
+		"two events":     get(ev.ID+"."+other.ID, launch, "/"),
+		"no events":      get("", launch, "/"),
+		"in-app tap":     get(ev.ID, map[string]string{"Sec-Fetch-Site": "same-origin"}, "/"),
+		"in-app referer": get(ev.ID, map[string]string{"Referer": "http://example.com/e/" + ev.ID}, "/"),
+	} {
+		if rec.Code != 200 {
+			t.Errorf("%s: want event list, got %d", name, rec.Code)
+		}
+	}
+
+	ios := get("", map[string]string{"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"}, "/e/"+ev.ID).Body.String()
+	if !strings.Contains(ios, "Add to Home Screen") || !strings.Contains(ios, "Open as Web App") || strings.Contains(ios, "Add to Home screen</strong>, then") {
+		t.Error("iOS should get Safari steps only")
+	}
+	android := get("", map[string]string{"User-Agent": "Mozilla/5.0 (Linux; Android 15) Chrome/131"}, "/e/"+ev.ID).Body.String()
+	if strings.Contains(android, "Open as Web App") || !strings.Contains(android, "Add to Home screen</strong>, then") {
+		t.Error("Android should get Chrome steps only")
 	}
 }

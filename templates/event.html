@@ -88,6 +88,47 @@
   </form>
 </details>
 {{end}}
+
+<details class="card host install" id="install">
+  <summary><h2 class="card-title">📲 Add to Home Screen</h2></summary>
+  <p class="hint">Installs Gifts as an app: full screen, one tap from the home screen. With one event on this device, launch opens it directly.</p>
+  <button class="btn btn-primary btn-block install-btn" type="button" data-install hidden>Install app</button>
+  {{if ne .Platform "android"}}
+  <div class="install-steps">
+    {{if not .Platform}}<h3>iPhone / iPad</h3>{{end}}
+    <ol>
+      <li>In Safari, tap <strong>Share</strong> <span class="key" aria-label="share icon">⬆︎</span>. If the toolbar shows <span class="key">•••</span>, tap that first, then <strong>Share</strong>.</li>
+      <li>Scroll the list, tap <strong>Add to Home Screen</strong>.</li>
+      <li>Keep <strong>Open as Web App</strong> on, then tap <strong>Add</strong>.</li>
+    </ol>
+    <p class="hint">Chrome on iPhone: <strong>Share</strong> <span class="key">⬆︎</span> in the address bar → <strong>Add to Home Screen</strong>.</p>
+  </div>
+  {{end}}
+  {{if ne .Platform "ios"}}
+  <div class="install-steps">
+    {{if not .Platform}}<h3>Android</h3>{{end}}
+    <ol>
+      <li>In Chrome, tap the menu <span class="key">⋮</span>.</li>
+      <li>Tap <strong>Add to Home screen</strong>, then <strong>Install</strong>.</li>
+    </ol>
+  </div>
+  {{end}}
+  {{if not .Platform}}
+  <div class="install-steps">
+    <h3>Computer</h3>
+    <p class="hint">Chrome / Edge: install icon at the right end of the address bar. Safari on Mac: <strong>File → Add to Dock</strong>.</p>
+  </div>
+  {{end}}
+</details>
+<script>
+addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  const b = document.querySelector("[data-install]");
+  if (!b) return;
+  b.hidden = false;
+  b.onclick = () => { e.prompt(); e.userChoice.finally(() => { b.hidden = true; }); };
+});
+</script>
 {{end}}
 
 {{define "people-grid"}}

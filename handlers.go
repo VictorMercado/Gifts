@@ -26,6 +26,7 @@ type Page struct {
 	Theme      Theme
 	Themes     []Theme
 	Mode       string // "", "light", "dark"
+	Platform   string // "ios", "android", "" (other): picks install instructions
 	Path       string
 	Event      *Event
 	IsHost     bool
@@ -205,6 +206,49 @@ func recentIDs(r *http.Request) []string {
 	return strings.Split(c.Value, ".")
 }
 
+// onlyEvent returns the event ID when exactly one event this browser has
+// opened still exists, else "".
+func onlyEvent(r *http.Request, all []EventSummary) string {
+	exists := map[string]bool{}
+	for _, e := range all {
+		exists[e.ID] = true
+	}
+	found := ""
+	for _, id := range recentIDs(r) {
+		if exists[id] && id != found {
+			if found != "" {
+				return ""
+			}
+			found = id
+		}
+	}
+	return found
+}
+
+// freshLaunch reports whether the request opens the app (home-screen icon,
+// bookmark, typed address, link from another site) rather than navigating
+// inside it. In-app taps on the home button keep showing the event list.
+func freshLaunch(r *http.Request) bool {
+	if r.URL.RawQuery != "" || r.Header.Get("Sec-Fetch-Site") == "same-origin" {
+		return false
+	}
+	if ref, err := url.Parse(r.Referer()); err == nil && ref.Host == r.Host {
+		return false
+	}
+	return true
+}
+
+// platformOf picks which install instructions to show.
+func platformOf(ua string) string {
+	switch {
+	case strings.Contains(ua, "iPhone"), strings.Contains(ua, "iPad"), strings.Contains(ua, "iPod"):
+		return "ios"
+	case strings.Contains(ua, "Android"):
+		return "android"
+	}
+	return ""
+}
+
 func rememberEvent(w http.ResponseWriter, r *http.Request, id string) {
 	ids := []string{id}
 	for _, old := range recentIDs(r) {
@@ -248,6 +292,10 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 	all, err := a.store.AllEvents()
 	if err != nil {
 		a.serverError(w, r, err)
+		return
+	}
+	if id := onlyEvent(r, all); id != "" && freshLaunch(r) {
+		redirect(w, r, "/e/"+url.PathEscape(id))
 		return
 	}
 	joined := map[string]bool{}
@@ -349,6 +397,7 @@ func (a *App) eventPage(w http.ResponseWriter, r *http.Request) {
 	p := a.page(r, ev)
 	p.Title, p.People, p.Me = ev.Name, people, a.me(r, ev)
 	p.ChatCount = a.store.MessageCount(ev.ID)
+	p.Platform = platformOf(r.UserAgent())
 	if r.URL.Query().Get("created") == "1" && p.IsHost {
 		p.Flash = "Event initialized. Store the host access key below, then distribute the event link to all members."
 	}
