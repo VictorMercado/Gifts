@@ -102,6 +102,20 @@ CREATE TABLE IF NOT EXISTS messages (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS messages_event ON messages(event_id, id);
+CREATE TABLE IF NOT EXISTS draws (
+  event_id TEXT PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
+  n INTEGER NOT NULL,
+  locked_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS draw_entries (
+  event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+  number INTEGER,
+  joined_at INTEGER NOT NULL,
+  drawn_at INTEGER,
+  PRIMARY KEY (event_id, person_id),
+  UNIQUE (event_id, number)
+);
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL

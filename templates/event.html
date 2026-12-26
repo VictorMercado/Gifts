@@ -24,6 +24,12 @@
   <span class="chev" aria-hidden="true">›</span>
 </a>
 
+<a class="continue card chat-link" href="/e/{{.Event.ID}}/draw">
+  <span class="chat-icon" aria-hidden="true">🎲</span>
+  <span class="row-main"><small>{{with .Draw}}{{if .Complete}}Complete · 1–{{.N}} assigned{{else if .Locked}}Drawing · {{.Drawn}} of {{len .Entries}} drawn{{else if .Entries}}Lobby · {{len .Entries}} of {{.Members}} in the room{{else}}Unique numbers 1–N · live{{end}}{{end}}</small><strong>Number draw</strong></span>
+  <span class="chev" aria-hidden="true">›</span>
+</a>
+
 <section class="stack">
   <h2 class="section-title">{{if .Me}}Members{{else}}Identify yourself{{end}}</h2>
   {{if not .Me}}<p class="hint">Select your name to load your profile.</p>{{end}}
@@ -132,7 +138,7 @@ addEventListener("beforeinstallprompt", (e) => {
 {{end}}
 
 {{define "people-grid"}}
-<div id="people" class="people" hx-get="/e/{{.Event.ID}}/people" hx-trigger="sse:people, sse:resync" hx-swap="outerHTML">
+<div id="people" class="people" hx-get="/e/{{.Event.ID}}/people" hx-trigger="sse:people, sse:resync" hx-sync="this:replace" hx-swap="outerHTML">
   {{range .People}}
   {{if $.Me}}
   {{/* Already picked who you are: cards open each person's list to browse. */}}

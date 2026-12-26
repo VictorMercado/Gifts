@@ -692,3 +692,29 @@ body:has(.composer) .foot { display: none; }
 .install .key { display: inline-block; min-width: 1.6em; padding: 0 .35em; border: 1px solid var(--border); border-radius: 6px; text-align: center; font-size: .9em; }
 .install-btn { margin-top: 12px; }
 @media (display-mode: standalone), (display-mode: fullscreen) { .install { display: none; } }
+
+/* Number draw */
+.draw-room { display: grid; gap: 12px; }
+.draw-status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.draw-badge { font-size: .75rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+.draw-badge.live { background: var(--accent-soft); color: var(--accent-soft-ink); }
+.draw-badge.done { background: var(--accent); color: var(--accent-ink); }
+.draw-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.draw-list li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border-radius: 14px; background: var(--surface-2); }
+.draw-list li .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.draw-list li.waiting, .draw-list li.pending { opacity: .6; }
+.draw-list li.mine { outline: 2px solid var(--accent); outline-offset: -2px; }
+.draw-tag { font-size: .8rem; color: var(--muted); white-space: nowrap; }
+.draw-chip { min-width: 2.2em; padding: 4px 10px; border-radius: 999px; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; background: var(--accent); color: var(--accent-ink); }
+.draw-actions { display: grid; gap: 8px; margin-top: 14px; }
+.draw-big { font-size: 1.05rem; padding-block: 14px; }
+.draw-mine { margin-top: 12px; text-align: center; }
+.draw-mine.has, .draw-mine.rolling { padding: 14px; border-radius: 18px; background: var(--accent-soft); }
+.draw-mine small { display: block; color: var(--accent-soft-ink); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .75rem; }
+.draw-num { display: block; font-size: clamp(3.5rem, 22vw, 6rem); line-height: 1.05; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--accent); }
+.draw-mine.rolling form { display: none; }
+.draw-mine.rolling .draw-num { opacity: .7; }
+.draw-mine.landed .draw-num { animation: draw-land .5s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes draw-land { from { transform: scale(.6); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .draw-mine.landed .draw-num { animation: none; } }
+.draw-reset { text-align: center; }

@@ -98,6 +98,9 @@ func (a *App) routes() http.Handler {
 	mux.HandleFunc("GET /e/{eid}/chat", a.chatPage)
 	mux.HandleFunc("GET /e/{eid}/chat/messages", a.chatFragment)
 	mux.HandleFunc("POST /e/{eid}/chat", a.postMessage)
+	mux.HandleFunc("GET /e/{eid}/draw", a.drawPage)
+	mux.HandleFunc("GET /e/{eid}/draw/room", a.drawFragment)
+	mux.HandleFunc("POST /e/{eid}/draw/{action}", a.drawAction)
 	mux.HandleFunc("GET /e/{eid}/host", a.claimHost)
 	mux.HandleFunc("POST /e/{eid}/people", a.addPeople)
 	mux.HandleFunc("POST /e/{eid}/people/{pid}/delete", a.deletePerson)
@@ -123,7 +126,7 @@ func (a *App) routes() http.Handler {
 
 func mustParseTemplates() map[string]*template.Template {
 	pages := map[string]*template.Template{}
-	for _, name := range []string{"home", "event", "person", "edit", "themes", "error", "admin", "about", "chat"} {
+	for _, name := range []string{"home", "event", "person", "edit", "themes", "error", "admin", "about", "chat", "draw"} {
 		t := template.New(name).Funcs(funcs)
 		template.Must(t.ParseFS(templateFS, "templates/layout.html", "templates/partials.html", "templates/"+name+".html"))
 		pages[name] = t

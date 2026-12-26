@@ -2,6 +2,7 @@
 <div class="back-row">
   <a class="back" href="/e/{{.Event.ID}}">‹ Members</a>
   <a class="chip" href="/e/{{.Event.ID}}/chat">💬 Event chat</a>
+  <a class="chip" href="/e/{{.Event.ID}}/draw">🎲 Draw</a>
 </div>
 
 <section class="person-head">
@@ -132,7 +133,7 @@
 {{end}}
 
 {{define "about-panel"}}
-<section id="about" class="about" hx-get="/e/{{.Event.ID}}/p/{{.Person.ID}}/about" hx-trigger="sse:about-{{.Person.ID}}, sse:resync" hx-swap="outerHTML">
+<section id="about" class="about" hx-get="/e/{{.Event.ID}}/p/{{.Person.ID}}/about" hx-trigger="sse:about-{{.Person.ID}}, sse:resync" hx-sync="this:replace" hx-swap="outerHTML">
   {{if .CanEdit}}
   <div class="card about-cta">
     <div class="progress" style="--pct:{{len .Answers}};--total:{{.QCount}}" aria-hidden="true"><span></span></div>
@@ -171,7 +172,7 @@
 {{end}}
 
 {{define "gift-list"}}
-<section id="gifts" class="gifts" hx-get="/e/{{.Event.ID}}/p/{{.Person.ID}}/gifts" hx-trigger="sse:gifts-{{.Person.ID}}, sse:resync" hx-swap="outerHTML">
+<section id="gifts" class="gifts" hx-get="/e/{{.Event.ID}}/p/{{.Person.ID}}/gifts" hx-trigger="sse:gifts-{{.Person.ID}}, sse:resync" hx-sync="this:replace" hx-swap="outerHTML">
   {{if .Gifts}}
   <h2 class="section-title">{{len .Gifts}} {{plural (len .Gifts) "gift" "gifts"}}</h2>
   {{end}}

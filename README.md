@@ -73,6 +73,10 @@ Each theme sets only two hues. All colors are derived from them in CSS, so every
 
 Each event has a chat (`/e/{id}/chat`, linked from the event page and every profile). Members post under the name they picked; a visitor without an identity is asked to pick one first. New messages go out over the event's SSE stream (`chat`), so every open chat refreshes instantly. The newest 150 messages are shown, each up to 1000 characters. Messages keep the author's name if that member is removed, and are deleted with the event.
 
+## Number draw
+
+Each event has a number draw (`/e/{id}/draw`). Members tap **Enter room**. When every member is in, the room locks on its own; anyone already inside can also lock it early with whoever is present. Each participant then taps **Draw** and gets a number from 1 to N, where N is the head count at lock time. Numbers never repeat: each draw picks at random (crypto/rand) from the numbers still free, inside one transaction, and the table has a `UNIQUE(event_id, number)` backstop. Every step goes out over the SSE stream (`draw`). The host can reset at any time; participants can start a new round once every number is drawn.
+
 ## Install as an app (PWA)
 
 The site can be installed on a phone's home screen: on iPhone, Share → Add to Home Screen; on Android, Chrome offers Install app. It opens full screen with its own icon (`static/icons/icon.svg`, rendered to PNG sizes). A small service worker (`static/sw.js`) caches the content-hashed static files. Pages always load from the network, because lists are live, and when the network is gone an offline screen shows instead.

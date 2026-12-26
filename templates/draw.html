@@ -1,0 +1,148 @@
+{{define "content"}}
+<a class="back" href="/e/{{.Event.ID}}">‹ {{.Event.Name}}</a>
+
+<section class="chat-head">
+  <h1>🎲 Number draw</h1>
+  <p class="hint">Enter the room. Once every member is in, the room locks and each participant draws a unique number from 1 to N. No repeats.</p>
+</section>
+
+{{/* Stable wrapper: it holds the live-update listener and is never replaced,
+     only its contents, so no update is lost mid-swap. */}}
+<div id="draw-live" hx-get="/e/{{.Event.ID}}/draw/room" hx-trigger="sse:draw, sse:people, sse:resync" hx-swap="innerHTML" hx-sync="this:replace">
+{{template "draw-room" .}}
+</div>
+
+{{if not .Me}}
+<section class="card chat-identify">
+  <h2 class="card-title">Identity required to enter</h2>
+  <p class="hint">Select your name. Your number is drawn under that identity.</p>
+  <div class="chips-wrap">
+    {{range .People}}
+    <form method="post" action="/e/{{$.Event.ID}}/me">
+      <input type="hidden" name="pid" value="{{.ID}}"><input type="hidden" name="next" value="draw">
+      <button class="person-chip">{{template "avatar" .}}<span>{{.Name}}</span></button>
+    </form>
+    {{end}}
+  </div>
+</section>
+{{end}}
+
+<script>
+// Rolls the number on screen the first time it appears for this browser.
+// The room can re-render mid-roll (live update), so each tick re-finds it.
+(() => {
+  const box = () => document.querySelector("[data-mine]");
+  let shown = Number(box()?.dataset.mine || 0), rolling = false;
+  const paint = (text, cls) => {
+    const el = box(), out = el?.querySelector(".draw-num");
+    if (!out) return;
+    out.hidden = false;
+    out.textContent = text;
+    el.classList.toggle("rolling", cls === "rolling");
+    el.classList.toggle("landed", cls === "landed");
+  };
+  document.body.addEventListener("htmx:afterSettle", () => {
+    const el = box(), now = Number(el?.dataset.mine || 0);
+    if (rolling) { paint(el?.querySelector(".draw-num")?.textContent || "", "rolling"); return; }
+    if (el && now && !shown && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const max = Number(el.dataset.max);
+      let t = 0;
+      rolling = true;
+      const tick = () => {
+        if (++t < 18) { paint(1 + Math.floor(Math.random() * max), "rolling"); setTimeout(tick, 40 + t * 6); }
+        else { rolling = false; paint(now, "landed"); }
+      };
+      tick();
+    }
+    shown = now;
+  });
+})();
+</script>
+{{end}}
+
+{{define "draw-room"}}
+{{$d := .Draw}}
+<div id="draw-room" class="draw-room" aria-live="polite">
+
+  {{if not $d.Locked}}
+  {{/* ---------- Lobby ---------- */}}
+  <section class="card">
+    <div class="draw-status">
+      <span class="draw-badge">Lobby</span>
+      <strong>{{len $d.Entries}} of {{$d.Members}} in the room</strong>
+    </div>
+    <p class="hint">Locks automatically when all {{$d.Members}} {{plural $d.Members "member" "members"}} are in.</p>
+
+    <ul class="draw-list">
+      {{range $d.Entries}}
+      <li class="in{{if .Mine}} mine{{end}}">{{template "avatar" .Who}}<span class="grow">{{.Who.Name}}{{if .Mine}} <small>(you)</small>{{end}}</span><span class="draw-tag">✓ in</span></li>
+      {{end}}
+      {{range $d.Waiting}}
+      <li class="waiting">{{template "avatar" .}}<span class="grow">{{.Name}}</span><span class="draw-tag">awaiting</span></li>
+      {{end}}
+    </ul>
+
+    {{if $.Me}}
+    <div class="draw-actions">
+      {{if $d.MeIn}}
+      {{if ge (len $d.Entries) 2}}
+      <form method="post" action="/e/{{$.Event.ID}}/draw/lock" hx-post="/e/{{$.Event.ID}}/draw/lock" hx-target="#draw-live" hx-swap="innerHTML"
+        onsubmit="return confirm('Lock the room with {{len $d.Entries}} participants? Members not in the room are excluded from this draw.')">
+        <button class="btn btn-primary btn-block">Lock room · draw 1–{{len $d.Entries}}</button>
+      </form>
+      {{end}}
+      <form method="post" action="/e/{{$.Event.ID}}/draw/leave" hx-post="/e/{{$.Event.ID}}/draw/leave" hx-target="#draw-live" hx-swap="innerHTML">
+        <button class="btn btn-block">Leave room</button>
+      </form>
+      {{else}}
+      <form method="post" action="/e/{{$.Event.ID}}/draw/join" hx-post="/e/{{$.Event.ID}}/draw/join" hx-target="#draw-live" hx-swap="innerHTML">
+        <button class="btn btn-primary btn-block draw-big">Enter room as {{$.Me.Name}}</button>
+      </form>
+      {{end}}
+    </div>
+    {{end}}
+  </section>
+
+  {{else}}
+  {{/* ---------- Locked: drawing / complete ---------- */}}
+  <section class="card">
+    <div class="draw-status">
+      <span class="draw-badge{{if $d.Complete}} done{{else}} live{{end}}">{{if $d.Complete}}Complete{{else}}Drawing{{end}}</span>
+      <strong>Numbers 1–{{$d.N}} · {{$d.Drawn}} of {{len $d.Entries}} drawn</strong>
+    </div>
+
+    {{if $d.MeIn}}
+    <div class="draw-mine{{if $d.Mine}} has{{end}}" data-mine="{{$d.Mine}}" data-max="{{$d.N}}">
+      {{if $d.Mine}}
+      <small>Your number</small>
+      <span class="draw-num">{{$d.Mine}}</span>
+      {{else}}
+      <form method="post" action="/e/{{$.Event.ID}}/draw/pick" hx-post="/e/{{$.Event.ID}}/draw/pick" hx-target="#draw-live" hx-swap="innerHTML">
+        <button class="btn btn-primary btn-block draw-big">🎲 Draw my number</button>
+      </form>
+      <span class="draw-num" hidden></span>
+      {{end}}
+    </div>
+    {{else if $.Me}}
+    <p class="hint">Room locked before you entered. Await the next round.</p>
+    {{end}}
+
+    <ul class="draw-list">
+      {{range $d.Entries}}
+      <li class="{{if .Number}}drawn{{else}}pending{{end}}{{if .Mine}} mine{{end}}">
+        {{template "avatar" .Who}}<span class="grow">{{.Who.Name}}{{if .Mine}} <small>(you)</small>{{end}}</span>
+        {{if .Number}}<span class="draw-chip">{{.Number}}</span>{{else}}<span class="draw-tag">drawing…</span>{{end}}
+      </li>
+      {{end}}
+    </ul>
+  </section>
+  {{end}}
+
+  {{if $d.CanReset}}
+  <form method="post" action="/e/{{.Event.ID}}/draw/reset" hx-post="/e/{{.Event.ID}}/draw/reset" hx-target="#draw-live" hx-swap="innerHTML"
+    onsubmit="return confirm('Clear all numbers and reopen the room for a new round?')" class="draw-reset">
+    <button class="linkish">↺ New round{{if not $d.Complete}} (host reset){{end}}</button>
+  </form>
+  {{end}}
+</div>
+{{end}}

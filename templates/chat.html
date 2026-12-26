@@ -46,7 +46,7 @@
 
 {{define "chat-log"}}
 <div id="chat-log" class="chat-log" aria-live="polite"
-  hx-get="/e/{{.Event.ID}}/chat/messages" hx-trigger="sse:chat, sse:resync" hx-swap="outerHTML">
+  hx-get="/e/{{.Event.ID}}/chat/messages" hx-trigger="sse:chat, sse:resync" hx-sync="this:replace" hx-swap="outerHTML">
   {{range .Chat}}
   <div class="msg{{if .Mine}} mine{{end}}{{if .First}} first{{end}}">
     {{if not .Mine}}{{if .First}}{{template "avatar" .Who}}{{else}}<span class="avatar-gap" aria-hidden="true"></span>{{end}}{{end}}

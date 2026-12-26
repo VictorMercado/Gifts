@@ -50,6 +50,7 @@ type Page struct {
 	Filled     map[string]bool // answers just filled in by voice
 	Chat       []ChatLine      // event chat messages
 	ChatCount  int
+	Draw       *DrawRoom
 	Admin      *AdminView
 }
 
@@ -397,6 +398,10 @@ func (a *App) eventPage(w http.ResponseWriter, r *http.Request) {
 	p := a.page(r, ev)
 	p.Title, p.People, p.Me = ev.Name, people, a.me(r, ev)
 	p.ChatCount = a.store.MessageCount(ev.ID)
+	if p.Draw, err = a.drawRoom(ev, people, p.Me, p.IsHost); err != nil {
+		a.serverError(w, r, err)
+		return
+	}
 	p.Platform = platformOf(r.UserAgent())
 	if r.URL.Query().Get("created") == "1" && p.IsHost {
 		p.Flash = "Event initialized. Store the host access key below, then distribute the event link to all members."
@@ -503,6 +508,10 @@ func (a *App) pickMe(w http.ResponseWriter, r *http.Request) {
 	setCookie(w, r, "me_"+ev.ID, itoa(pid), yearSecs)
 	if r.FormValue("next") == "chat" {
 		redirect(w, r, "/e/"+ev.ID+"/chat#chat-end")
+		return
+	}
+	if r.FormValue("next") == "draw" {
+		redirect(w, r, "/e/"+ev.ID+"/draw")
 		return
 	}
 	redirect(w, r, fmt.Sprintf("/e/%s/p/%d", ev.ID, pid))
